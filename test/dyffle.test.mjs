@@ -548,7 +548,7 @@ describe('NestJS fixture: base index, PR overlay, merge', () => {
     const script = page.slice(page.indexOf('<script>') + 8, page.lastIndexOf('</script>'));
     assert.doesNotThrow(() => new Script(script));
     for (const id of ['showLens', 'showDesign', 'designWrap']) assert.match(page, new RegExp(`id="${id}"`));
-    for (const fn of ['renderMechMap', 'renderMechanism', 'renderMechanisms', 'lensLine']) assert.match(script, new RegExp(`function ${fn}\\(`));
+    for (const fn of ['renderMechMap', 'renderMechanism', 'renderMechanisms', 'lensLine', 'mechLinks', 'mechOverlay', 'closeMech']) assert.match(script, new RegExp(`function ${fn}\\(`));
   });
 
   it('serves several merged indexes to switch between', async () => {
