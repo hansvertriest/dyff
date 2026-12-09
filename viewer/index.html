@@ -1340,22 +1340,27 @@ export class UnitConverter { … }</pre>
   }
   const { ids, folded } = mechVisible(), set = new Set(ids);
   const edges = mechEdges().filter(e => set.has(e.from) && set.has(e.to) && (ud || e.kind !== 'design'));
-  // Depth: the longest chain of dependencies below an element; cycles count once.
-  const depth = new Map(), outs = id => edges.filter(e => e.from === id).map(e => e.to);
+  // Entities form one group in the rightmost column; mechanics take columns by depth left of it.
+  // Depth: the longest chain of dependencies below an element among its own kind; cycles count once.
+  const isEnt = id => md.els.get(id)?.kind === 'entity';
+  const depth = new Map(), outs = id => edges.filter(e => e.from === id && isEnt(e.to) === isEnt(id)).map(e => e.to);
   const visit = (id, stack) => {
     if (depth.has(id)) return depth.get(id); if (stack.has(id)) return 0;
     stack.add(id); let d = 0; for (const t of outs(id)) d = Math.max(d, visit(t, stack) + 1); stack.delete(id);
     depth.set(id, d); return d;
   };
   ids.forEach(id => visit(id, new Set()));
-  const maxD = Math.max(0, ...depth.values()), cols = [];
-  for (const id of ids) (cols[maxD - depth.get(id)] ||= []).push(id);
-  if (folded.length) (cols[maxD] ||= []).push('mech:untracked');
+  const mIds = ids.filter(id => !isEnt(id)), eIds = ids.filter(isEnt);
+  const maxD = Math.max(0, ...mIds.map(id => depth.get(id))), cols = [];
+  for (const id of mIds) (cols[maxD - depth.get(id)] ||= []).push(id);
+  const eCol = mIds.length ? maxD + 1 : 0;
+  if (eIds.length || folded.length) cols[eCol] = [...eIds, ...(folded.length ? ['mech:untracked'] : [])];
   const row = new Map();
   cols.forEach(col => {
     if (!col) return;
     const score = id => { const ps = edges.filter(e => e.to === id && row.has(e.from)).map(e => row.get(e.from)); return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : 1e3; };
-    const kindRank = id => md.els.get(id)?.kind === 'entity' ? 1 : id === 'mech:untracked' ? 2 : 0;
+    // In the entity group, an entity sits above the entities it depends on, then near its users.
+    const kindRank = id => id === 'mech:untracked' ? 1e6 : isEnt(id) ? -depth.get(id) : 0;
     col.sort((a, b) => kindRank(a) - kindRank(b) || score(a) - score(b) || a.localeCompare(b));
     col.forEach((id, i) => row.set(id, i));
   });
@@ -1402,6 +1407,11 @@ export class UnitConverter { … }</pre>
       const lv = Math.max(...bottom.slice(ca + 1, cb)) + 22 + 12 * laneOf(ca, cb), gs = u1 + GU / 2, ge = b.u - GU / 2, k = GU * 0.42;
       extV = Math.max(extV, lv + PAD);
       d = `M${pt(u1, v1)} C${pt(u1 + k, v1)} ${pt(gs - 4, lv)} ${pt(gs + 14, lv)} L${pt(ge - 14, lv)} C${pt(ge + 4, lv)} ${pt(u2 - k, v2)} ${pt(u2, v2)}`;
+    } else if (cb === ca) {
+      // Within a column (entity to entity): a bracket beside the column, past its far edge.
+      const ue = a.u + BU, k = 26 + 10 * Math.min(4, Math.abs(row.get(e.from) - row.get(e.to)) - 1);
+      extU = Math.max(extU, ue + k + PAD);
+      d = `M${pt(ue, v1)} C${pt(ue + k, v1)} ${pt(ue + k, v2)} ${pt(ue + 6, v2)}`;
     } else {
       const bu1 = a.u + BU / 2, bv1 = a.v + BV, bu2 = b.u + BU / 2 + 10, bv2 = b.v + BV + 6, lo = Math.max(bv1, bv2) + 40;
       extV = Math.max(extV, lo + PAD);
