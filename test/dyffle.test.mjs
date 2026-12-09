@@ -1285,6 +1285,47 @@ describe('model', () => {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it('keeps every symbol of a big mechanism, the untracked elements it talks to, and a PR change inside it', () => {
+    // The viewer caps an open mechanism at 8 rows and folds 4 or more untracked elements into one box:
+    // this is the data both work on.
+    const tmp = mkdtempSync(join(tmpdir(), 'dyffle-'));
+    try {
+      cpSync(join(fixture, 'base'), tmp, { recursive: true });
+      mkdirSync(join(tmp, 'src/units'));
+      const fns = Array.from({ length: 10 }, (_, i) => `u${i}`);
+      const parts = ['a', 'b', 'c', 'd'];
+      for (const p of parts) writeFileSync(join(tmp, `src/units/part-${p}.ts`), `/** @mechanic part-${p} */\nexport const ${p} = (x: number) => x;\n`);
+      writeFileSync(join(tmp, 'src/units/units.ts'), [
+        '/** @mechanic unit-conversion */',
+        ...parts.map((p) => `import { ${p} } from './part-${p}';`),
+        ...fns.map((f, i) => `export function ${f}(x: number) { return ${parts[i % 4]}(x) * ${i + 1}; }`),
+        '',
+      ].join('\n'));
+      writeFileSync(join(tmp, 'src/units/part-e.ts'), "/** @mechanic part-e */\nimport { u0 } from './units';\nexport const e = (x: number) => u0(x);\n");
+      git(tmp, 'init', '-q', '-b', 'main');
+      git(tmp, 'add', '-A');
+      git(tmp, 'commit', '-qm', 'base');
+      const b = buildBaseIndex({ root: tmp });
+      const units = el(b.model, 'unit-conversion');
+      const fnIds = fns.map((f) => `src/units/units.ts#${f}`);
+      for (const f of fnIds) assert.ok(units.symbols.includes(f), f);
+      assert.deepEqual([...units.uses].sort(), parts.map((p) => `part-${p}`));
+      assert.ok(node(b, fnIds[0]).references.includes('src/units/part-e.ts#e'));
+      // A design that only knows reporting leaves the five parts untracked.
+      const link = linkDesign(b.model, parseDesign({ source: 'design', mechanisms: [{ kind: 'mechanic', id: 'reporting' }] }));
+      const untracked = [...link.mechanisms, ...link.entities].filter((e) => e.status === 'untracked').map((e) => e.id);
+      for (const p of [...parts, 'e']) assert.ok(untracked.includes(`part-${p}`), p);
+      writeFileSync(join(tmp, 'src/units/units.ts'), readFileSync(join(tmp, 'src/units/units.ts'), 'utf8').replace('* 1; }', '* 1000; }'));
+      const m = merge(b, buildOverlay({ root: tmp, baseRef: 'main' }));
+      assert.equal(node(m, fnIds[0]).change.status, 'modified');
+      const d = m.modelDiff.mechanisms.find((x) => x.id === 'unit-conversion');
+      assert.equal(d.status, 'touched');
+      assert.deepEqual(d.symbols.modified, [fnIds[0]]);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('rebase', () => {
