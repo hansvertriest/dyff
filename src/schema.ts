@@ -164,6 +164,8 @@ export interface SymbolNode {
   uses: string[];
   /** The subset of `uses` that only occur in type positions (annotations, generics, implements). */
   typeUses?: string[];
+  /** The subset of `uses` that are called, constructed with `new` or rendered as a JSX tag. */
+  calls?: string[];
   /** Incoming references: ids of nodes that refer to this one. Derived from `uses`. */
   references: string[];
   /** Set when the node lives in a test file. */

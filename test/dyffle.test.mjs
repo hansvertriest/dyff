@@ -107,6 +107,9 @@ describe('NestJS fixture: base index, PR overlay, merge', () => {
     const create = node(base, 'src/orders/orders.controller.ts#OrdersController.create');
     assert.deepEqual(create.typeUses, ['src/orders/dto/create-order.dto.ts#CreateOrderDto']);
     assert.ok(create.uses.includes('src/orders/orders.service.ts#OrdersService.createForUser'));
+    // A called method is a call; a type in an annotation is not.
+    assert.ok(create.calls.includes('src/orders/orders.service.ts#OrdersService.createForUser'));
+    assert.ok(!create.calls.includes('src/orders/dto/create-order.dto.ts#CreateOrderDto'));
     // Same method name in another class is not confused with UsersService.findOne.
     assert.ok(!node(base, 'src/users/users.controller.ts#UsersController.findOne').references.length);
   });

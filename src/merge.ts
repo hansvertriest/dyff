@@ -42,6 +42,7 @@ export function merge(base: Index, overlay: Index, opts: MergeOptions = {}): Ind
           const c = clone(n);
           c.uses = c.uses.map(remap);
           if (c.typeUses) c.typeUses = c.typeUses.map(remap);
+          if (c.calls) c.calls = c.calls.map(remap);
           for (const inj of c.injects ?? []) if (inj.target) inj.target = remap(inj.target);
           return c;
         }),

@@ -29,6 +29,14 @@ function inTypePosition(id: ts.Node): boolean {
   return false;
 }
 
+/** True when an identifier is what gets called, constructed or rendered: `x()`, `a.x()`, `new X()`, `<X/>`. */
+function isCallee(id: ts.Node): boolean {
+  const e = ts.isPropertyAccessExpression(id.parent) && id.parent.name === id ? id.parent : id;
+  const p = e.parent;
+  if ((ts.isCallExpression(p) || ts.isNewExpression(p) || ts.isTaggedTemplateExpression(p)) && (ts.isTaggedTemplateExpression(p) ? p.tag : p.expression) === e) return true;
+  return (ts.isJsxOpeningElement(p) || ts.isJsxSelfClosingElement(p)) && p.tagName === e;
+}
+
 export interface FileAnalysis {
   path: string;
   nodes: Omit<SymbolNode, 'module' | 'references'>[];
@@ -191,7 +199,7 @@ export class Analyzer {
       return path;
     };
     const isMemberOf = (child: string, parent: string) => child.startsWith(parent + '.');
-    const valueUses = new Set<string>();
+    const valueUses = new Set<string>(), callUses = new Set<string>();
 
     const visit = (n: ts.Node) => {
       if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n) || ts.isImportEqualsDeclaration(n)) return;
@@ -209,11 +217,12 @@ export class Analyzer {
         const isDeclName = parent && parent.name === n && fs.byDecl.has(parent);
         if (!isDeclName) {
           const from = enclosing(n);
-          const typeOnly = inTypePosition(n);
+          const typeOnly = inTypePosition(n), called = !typeOnly && isCallee(n);
           for (const to of this.targetsOf(n)) {
             if (to === from || isMemberOf(from, to) || isMemberOf(to, from)) continue;
             uses.get(from)?.add(to);
             if (!typeOnly) valueUses.add(`${from}|${to}`);
+            if (called) callUses.add(`${from}|${to}`);
           }
         }
       }
@@ -226,6 +235,8 @@ export class Analyzer {
       const out: Omit<SymbolNode, 'module' | 'references'> = { ...n, uses: [...(uses.get(n.id) ?? [])].sort() };
       const typeUses = out.uses.filter((to) => !valueUses.has(`${n.id}|${to}`));
       if (typeUses.length) out.typeUses = typeUses;
+      const calls = out.uses.filter((to) => callUses.has(`${n.id}|${to}`));
+      if (calls.length) out.calls = calls;
       if (n.kind === 'constructor' && ts.isConstructorDeclaration(decl)) {
         const inj = nestInjections(this.resolver, decl);
         if (inj.length) out.injects = inj;
