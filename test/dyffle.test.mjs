@@ -548,7 +548,20 @@ describe('NestJS fixture: base index, PR overlay, merge', () => {
     const script = page.slice(page.indexOf('<script>') + 8, page.lastIndexOf('</script>'));
     assert.doesNotThrow(() => new Script(script));
     for (const id of ['showLens', 'showDesign', 'designWrap']) assert.match(page, new RegExp(`id="${id}"`));
-    for (const fn of ['renderMechMap', 'renderMechanism', 'renderMechanisms', 'lensLine']) assert.match(script, new RegExp(`function ${fn}\\(`));
+    for (const fn of ['renderMechMap', 'renderMechanism', 'renderMechanisms', 'lensLine', 'mechRows', 'mechBox', 'mechNone', 'renderMechFile', 'stitchedFile', 'mechSpans', 'fillStitched']) assert.match(script, new RegExp(`function ${fn}\\(`));
+  });
+
+  it('stitches a mechanism\'s code from the stretches its symbols cover, JSDoc included', async () => {
+    const { runInNewContext } = await import('node:vm');
+    const page = readFileSync(fileURLToPath(new URL('../viewer/index.html', import.meta.url)), 'utf8');
+    const src = page.slice(page.indexOf('function mechSpans('), page.indexOf('\n}\n', page.indexOf('function mechSpans(')) + 2);
+    const inVm = runInNewContext(`(${src})`), mechSpans = (nodes) => JSON.parse(JSON.stringify(inVm(nodes)));
+    const n = (id, kind, from, to, docStart) => ({ id, kind, range: [from, to], ...(docStart ? { docStart } : {}) });
+    const spans = mechSpans([n('f', 'file', 1, 40), n('C', 'class', 10, 30, 6), n('C.a', 'method', 12, 15), n('g', 'function', 31, 33), n('h', 'function', 36, 38)]);
+    // The class covers its member, the function right after it joins its stretch, the file's top is left out.
+    assert.deepEqual(spans.map((s) => [s.from, s.to, s.heads.map((h) => h.id)]), [[6, 33, ['C', 'g']], [36, 38, ['h']]]);
+    // A file tagged on its own is the whole file.
+    assert.deepEqual(mechSpans([n('f', 'file', 1, 12)]).map((s) => [s.from, s.to]), [[1, 12]]);
   });
 
   it('serves several merged indexes to switch between', async () => {
