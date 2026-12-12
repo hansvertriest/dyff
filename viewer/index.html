@@ -3071,8 +3071,8 @@ const canWhole = f => !!f && (!f.change || f.change.status === 'modified' || f.c
 // Embedded pages switch between indexes by position: each has its own sources.
 const sourceKey = path => `${watch ? remoteKey() : current}|${path}`;
 const sourceLine = (path, line) => sourceLines.get(sourceKey(path))?.[line - 1];
-/** A file's whole text embedded by `dyffle html` (files with mechanic or entity code), if there is one. */
-const embeddedSource = path => (window.DYFFLE_LIST ? window.DYFFLE_LIST[current]?.sources : window.DYFFLE_SOURCES)?.[path];
+/** A file's whole text embedded by `dyffle html` or `serve` (files with mechanic or entity code), if there is one. */
+const embeddedSource = path => (window.DYFFLE_LIST ? window.DYFFLE_LIST[current]?.sources : window.DYFFLE_SOURCES_LIST ? window.DYFFLE_SOURCES_LIST[current] : window.DYFFLE_SOURCES)?.[path];
 function sourceText(path) {
   const k = sourceKey(path);
   const text = sources.has(k) ? undefined : embeddedSource(path);

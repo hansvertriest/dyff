@@ -47,6 +47,23 @@ export interface LiveSource {
 export interface ServeOptions {
   port?: number;
   host?: string;
+  /**
+   * Whole text of files by path (see `modelSources`), embedded in the page as `dyffle html` does, so
+   * the viewer can show their code without `watch`. With several indexes, give each its own in
+   * `LabeledIndex.sources` instead.
+   */
+  sources?: Record<string, string>;
+}
+
+/** The viewer page with the sources of a fixed index, or of each of several, embedded before its script. */
+function viewerPage(sources: (Record<string, string> | undefined)[]): string {
+  const html = readFileSync(VIEWER, 'utf8');
+  if (!sources.some((x) => x && Object.keys(x).length)) return html;
+  const data = sources.length === 1
+    ? `window.DYFFLE_SOURCES = ${scriptJson(sources[0])};`
+    : `window.DYFFLE_SOURCES_LIST = ${scriptJson(sources.map((x) => x ?? {}))};`;
+  const at = html.indexOf('<script>');
+  return html.slice(0, at) + `<script>${data}</script>\n` + html.slice(at);
 }
 
 /** A request body as text, up to 1 MB. */
@@ -71,12 +88,13 @@ const isLive = (x: unknown): x is LiveSource => typeof x === 'object' && x !== n
 /**
  * Serve the viewer page and a merged index on http://host:port/. With several
  * indexes, /indexes.json lists their labels and /index.json?i=N serves one.
+ * Sources of a fixed index (`opts.sources`, or each entry's `sources`) are embedded in the page.
  * A live source also serves /views.json, /source.json, /review.json and /events, a stream of changes.
  */
 export function serve(indexJson: string | LabeledIndex<string>[] | LiveSource, opts: ServeOptions = {}): Promise<{ server: Server; url: string }> {
   const host = opts.host ?? '127.0.0.1';
   const live = isLive(indexJson) ? indexJson : undefined;
-  const fixed = Array.isArray(indexJson) ? indexJson : [{ label: '', index: indexJson as string }];
+  const fixed: LabeledIndex<string>[] = Array.isArray(indexJson) ? indexJson : [{ label: '', index: indexJson as string, sources: opts.sources }];
   const indexAt = (i: number) => (live ? live.index(i) : fixed[i]?.index);
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
@@ -93,7 +111,7 @@ export function serve(indexJson: string | LabeledIndex<string>[] | LiveSource, o
     if (url.pathname === '/' || url.pathname === '/index.html') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
       // Read on every request, so edits to the viewer show on reload.
-      res.end(readFileSync(VIEWER));
+      res.end(live ? readFileSync(VIEWER) : viewerPage(fixed.map((x) => x.sources)));
     } else if (url.pathname === '/indexes.json') {
       json(JSON.stringify(live ? live.labels() : fixed.map((x) => x.label)));
     } else if (index !== undefined) {

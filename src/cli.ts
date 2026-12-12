@@ -48,7 +48,8 @@ Commands
   html      The interactive page as one self-contained HTML file, with the
             whole text of the files that hold mechanic or entity code.
   serve     Open a merged index in the browser: folder map, review checks,
-            changed symbols with their diffs, callers and routes.
+            changed symbols with their diffs, callers and routes. Like html,
+            it embeds the text of the files with mechanic or entity code.
             html and serve take several merged indexes too, e.g. one per
             commit, and the page switches between them. Each is listed
             under its file name.
@@ -214,8 +215,12 @@ async function main(argv: string[]): Promise<void> {
       break;
     }
     case 'serve': {
-      const list = readViews('serve').map((x) => ({ label: x.label, index: JSON.stringify(withDesign(x.index)) }));
-      const { url } = await serve(list.length === 1 ? list[0].index : list, { port: v.port !== undefined ? Number(v.port) : undefined, host: v.host });
+      const list = readViews('serve').map((x) => {
+        const index = withDesign(x.index);
+        return { label: x.label, index: JSON.stringify(index), sources: modelSources(index) };
+      });
+      const one = list.length === 1;
+      const { url } = await serve(one ? list[0].index : list, { port: v.port !== undefined ? Number(v.port) : undefined, host: v.host, sources: one ? list[0].sources : undefined });
       process.stderr.write(`dyffle viewer running at ${url}  (Ctrl+C to stop)\n`);
       break;
     }

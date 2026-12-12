@@ -1184,6 +1184,46 @@ describe('model', () => {
     assert.ok(!(untagged in list[0].sources));
   });
 
+  it('dyffle serve embeds the same sources in the page it serves', async () => {
+    const { spawn } = await import('node:child_process');
+    const { runInNewContext } = await import('node:vm');
+    const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
+    const embedded = (html) => {
+      const at = html.indexOf('<script>') + 8;
+      const window = {};
+      runInNewContext(html.slice(at, html.indexOf('</script>', at)), { window });
+      return window;
+    };
+    const service = 'src/reports/reports.service.ts', untagged = 'src/orders/orders.service.ts';
+    const file = join(dir, 'merged-serve.json');
+    writeFileSync(file, JSON.stringify(merged));
+    const child = spawn(process.execPath, [cli, 'serve', file, '--port', '0'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    try {
+      const url = await new Promise((resolve, reject) => {
+        let err = '';
+        child.stderr.on('data', (c) => {
+          err += c;
+          const m = err.match(/running at (\S+)/);
+          if (m) resolve(m[1]);
+        });
+        child.on('exit', (code) => reject(new Error(`serve exited ${code}: ${err}`)));
+      });
+      const w = embedded(await (await fetch(url)).text());
+      assert.equal(w.DYFFLE_DATA, undefined, 'the index is still fetched from index.json');
+      assert.equal(w.DYFFLE_SOURCES[service], readFileSync(join(dir, service), 'utf8'));
+      assert.ok(!(untagged in w.DYFFLE_SOURCES));
+    } finally {
+      child.kill();
+    }
+    // Several indexes each carry their own, by position.
+    const { server, url } = await serve([{ label: 'a', index: '{}', sources: { x: '1' } }, { label: 'b', index: '{}' }], { port: 0 });
+    try {
+      assert.deepEqual(JSON.parse(JSON.stringify(embedded(await (await fetch(url)).text()).DYFFLE_SOURCES_LIST)), [{ x: '1' }, {}]);
+    } finally {
+      server.close();
+    }
+  });
+
   const designFile = join(fixture, 'design.json');
 
   it('reads a design overlay and rejects a malformed one', () => {

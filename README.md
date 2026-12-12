@@ -77,7 +77,7 @@ dyffle report merged.json --map --embed-in body.md -o body.md
 gh pr edit 12 --body-file body.md
 ```
 
-A `dyffle html` page carries the diff hunks of every file, and the whole text of each file that holds code of a mechanic or entity (see [the model](#the-model-in-the-code-dyffle-model)), so the page can show that code without a server. It reads that text when the page is made: a merged index from the working tree at its `root` (the PR side), a base index from its `commit`. Keep the checkout around until then. In the page it is `window.DYFFLE_SOURCES` (or `sources` on each entry of `window.DYFFLE_LIST`), keyed by file path.
+A `dyffle html` page carries the diff hunks of every file, and the whole text of each file that holds code of a mechanic or entity (see [the model](#the-model-in-the-code-dyffle-model)), so the page can show that code without a server. It reads that text when the page is made: a merged index from the working tree at its `root` (the PR side), a base index from its `commit`. Keep the checkout around until then. In the page it is `window.DYFFLE_SOURCES` (or `sources` on each entry of `window.DYFFLE_LIST`), keyed by file path. `dyffle serve` embeds the same text in the page it serves, read when the server starts (`window.DYFFLE_SOURCES`, or `window.DYFFLE_SOURCES_LIST` with one entry per index); under `dyffle watch` the page reads it from the server instead.
 
 `--embed-in` places the report between `<!-- dyffle:start -->` and `<!-- dyffle:end -->` markers: an earlier dyffle section is replaced, the rest of the description is kept.
 
