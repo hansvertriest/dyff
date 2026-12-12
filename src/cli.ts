@@ -12,6 +12,7 @@ import { query, queryMarkdown, type QueryResult } from './query.js';
 import { embedSection, markdownReport } from './report.js';
 import { reviewsMarkdown } from './reviews.js';
 import { serve, standaloneHtml } from './serve.js';
+import { modelSources } from './sources.js';
 import type { Index } from './schema.js';
 
 const HELP = `dyffle: map NestJS and Vue pull requests onto a codebase graph
@@ -44,7 +45,8 @@ Commands
             page. --embed-in <file> prints that file with the report placed
             between dyffle markers (replacing an earlier report), for updating
             a PR description in place.
-  html      The interactive page as one self-contained HTML file.
+  html      The interactive page as one self-contained HTML file, with the
+            whole text of the files that hold mechanic or entity code.
   serve     Open a merged index in the browser: folder map, review checks,
             changed symbols with their diffs, callers and routes.
             html and serve take several merged indexes too, e.g. one per
@@ -269,8 +271,11 @@ async function main(argv: string[]): Promise<void> {
       break;
     }
     case 'html': {
-      const list = readViews('html').map((x) => ({ ...x, index: withDesign(x.index) }));
-      write(standaloneHtml(list.length === 1 ? list[0].index : list));
+      const list = readViews('html').map((x) => {
+        const index = withDesign(x.index);
+        return { ...x, index, sources: modelSources(index) };
+      });
+      write(list.length === 1 ? standaloneHtml(list[0].index, list[0].sources) : standaloneHtml(list));
       break;
     }
     default:

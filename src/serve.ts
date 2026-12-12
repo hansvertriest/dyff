@@ -7,13 +7,21 @@ const VIEWER = new URL('../viewer/index.html', import.meta.url);
 export interface LabeledIndex<T = unknown> {
   label: string;
   index: T;
+  /** Whole text of some of its files by path, for a standalone page (see `modelSources`). */
+  sources?: Record<string, string>;
 }
 
 const scriptJson = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
-/** The viewer as one self-contained HTML file with the index, or several to switch between, embedded. */
-export function standaloneHtml(index: unknown | LabeledIndex[]): string {
-  const data = Array.isArray(index) ? `window.DYFFLE_LIST = ${scriptJson(index)};` : `window.DYFFLE_DATA = ${scriptJson(index)};`;
+/**
+ * The viewer as one self-contained HTML file with the index, or several to switch between, embedded.
+ * `sources` (or each entry's `sources`) is the whole text of files by path, which the page shows as
+ * it would read them from `dyffle watch`.
+ */
+export function standaloneHtml(index: unknown | LabeledIndex[], sources?: Record<string, string>): string {
+  const data = Array.isArray(index)
+    ? `window.DYFFLE_LIST = ${scriptJson(index)};`
+    : `window.DYFFLE_DATA = ${scriptJson(index)};` + (sources && Object.keys(sources).length ? `\nwindow.DYFFLE_SOURCES = ${scriptJson(sources)};` : '');
   const html = readFileSync(VIEWER, 'utf8');
   const at = html.indexOf('<script>');
   return html.slice(0, at) + `<script>${data}</script>\n` + html.slice(at);

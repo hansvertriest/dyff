@@ -77,6 +77,8 @@ dyffle report merged.json --map --embed-in body.md -o body.md
 gh pr edit 12 --body-file body.md
 ```
 
+A `dyffle html` page carries the diff hunks of every file, and the whole text of each file that holds code of a mechanic or entity (see [the model](#the-model-in-the-code-dyffle-model)), so the page can show that code without a server. It reads that text when the page is made: a merged index from the working tree at its `root` (the PR side), a base index from its `commit`. Keep the checkout around until then. In the page it is `window.DYFFLE_SOURCES` (or `sources` on each entry of `window.DYFFLE_LIST`), keyed by file path.
+
 `--embed-in` places the report between `<!-- dyffle:start -->` and `<!-- dyffle:end -->` markers: an earlier dyffle section is replaced, the rest of the description is kept.
 
 Instead of `--base-ref` you can pass a diff: `--diff pr.diff`, or `--diff -` for stdin (for example `gh pr diff 123 | dyffle overlay --diff -`). The working tree must be the PR's head, and diff paths must be relative to `--root`. dyffle rebuilds the base version of each changed file by reverse-applying the diff.

@@ -1143,6 +1143,34 @@ describe('model', () => {
     assert.ok(!JSON.stringify(bare).includes('src/'));
   });
 
+  it('dyffle html embeds the source of files with mechanic or entity code, and only those', async () => {
+    const { runInNewContext } = await import('node:vm');
+    const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
+    const embedded = (html) => {
+      const at = html.indexOf('<script>') + 8;
+      const window = {};
+      runInNewContext(html.slice(at, html.indexOf('</script>', at)), { window });
+      return window;
+    };
+    const service = 'src/reports/reports.service.ts', untagged = 'src/orders/orders.service.ts';
+    const file = join(dir, 'merged.json');
+    writeFileSync(file, JSON.stringify(merged));
+    const w = embedded(execFileSync(process.execPath, [cli, 'html', file], { encoding: 'utf8' }));
+    assert.ok(w.DYFFLE_DATA);
+    // The PR side: the merged index's working tree.
+    assert.equal(w.DYFFLE_SOURCES[service], readFileSync(join(dir, service), 'utf8'));
+    assert.ok(w.DYFFLE_SOURCES['src/reports/report-labels.ts']);
+    assert.ok(!(untagged in w.DYFFLE_SOURCES));
+    assert.deepEqual(Object.keys(w.DYFFLE_SOURCES).sort(), [...new Set([...merged.model.mechanisms, ...merged.model.entities].flatMap((e) => e.files))].sort());
+    // A base index reads its commit; several indexes carry their own sources.
+    const baseFile = join(dir, 'base.json');
+    writeFileSync(baseFile, JSON.stringify(base));
+    const list = embedded(execFileSync(process.execPath, [cli, 'html', baseFile, file], { encoding: 'utf8' })).DYFFLE_LIST;
+    assert.equal(list[0].sources[service], execFileSync('git', ['show', `${base.commit}:${service}`], { cwd: dir, encoding: 'utf8' }));
+    assert.equal(list[1].sources[service], w.DYFFLE_SOURCES[service]);
+    assert.ok(!(untagged in list[0].sources));
+  });
+
   const designFile = join(fixture, 'design.json');
 
   it('reads a design overlay and rejects a malformed one', () => {

@@ -36,6 +36,7 @@ Every file has one concern. The layers below only import from the layers above t
 | Indexing | `indexer.ts` | `buildBaseIndex` and `buildOverlay`. |
 | | `merge.ts` | `merge` (overlay onto base, plus all review `checks`), `rebase` (merged → base of the next change), module and file edges, cycles. |
 | | `design-file.ts` | Reading a design overlay from disk: `readDesign`, `findDesign` (`dyffle.design.json` at the root). |
+| | `sources.ts` | The whole text of the files with mechanic or entity code, read from the working tree or a commit, for a `dyffle html` page: `modelSources`. |
 | Output | `report.ts`, `mermaid.ts` | Markdown report and Mermaid map of a merged index. |
 | | `serve.ts` | The HTTP server for the viewer, and the `LiveSource` interface a live server implements. Knows nothing about git or indexing. |
 | Live | `reviews.ts` | Reviews made in the viewer under `watch`: their format, validation, storage (`ReviewStore`) and the Markdown `dyffle comments` prints. |

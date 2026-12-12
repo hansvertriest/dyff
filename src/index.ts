@@ -12,6 +12,7 @@ export { query, queryMarkdown, type BranchSummary, type FileImpact, type NodeImp
 export { reach, reachGraph, testedBy, type Reach, type ReachGraph, type ReachOptions } from './reach.js';
 export { EMBED_END, EMBED_START, embedSection, markdownReport, routeLabel, type ReportOptions } from './report.js';
 export { mermaidModuleMap, type MermaidOptions } from './mermaid.js';
+export { modelFiles, modelSources } from './sources.js';
 export { serve, standaloneHtml, type LabeledIndex, type LiveSource, type ServeOptions } from './serve.js';
 export { LiveSession, type DyffleStats, type LiveView, type LiveViewKind, type WatchOptions } from './live.js';
 export { isReviewKey, readReviewInput, ReviewStore, reviewsMarkdown, type Review, type ReviewComment } from './reviews.js';

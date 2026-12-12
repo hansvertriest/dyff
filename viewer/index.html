@@ -2885,9 +2885,18 @@ function startLive() {
 let wholeFiles = new Set(), sources = new Map(), sourceLines = new Map(), pendingFocus = null;
 /** Changed or renamed files, and unchanged ones: added and removed files are whole in their diff already. */
 const canWhole = f => !!f && (!f.change || f.change.status === 'modified' || f.change.status === 'renamed');
-const sourceLine = (path, line) => sourceLines.get(`${remoteKey()}|${path}`)?.[line - 1];
+// Embedded pages switch between indexes by position: each has its own sources.
+const sourceKey = path => `${watch ? remoteKey() : current}|${path}`;
+const sourceLine = (path, line) => sourceLines.get(sourceKey(path))?.[line - 1];
+/** A file's whole text embedded by `dyffle html` (files with mechanic or entity code), if there is one. */
+const embeddedSource = path => (window.DYFFLE_LIST ? window.DYFFLE_LIST[current]?.sources : window.DYFFLE_SOURCES)?.[path];
 function sourceText(path) {
-  const k = `${remoteKey()}|${path}`;
+  const k = sourceKey(path);
+  const text = sources.has(k) ? undefined : embeddedSource(path);
+  if (text !== undefined) {
+    sourceLines.set(k, text.replace(/\r\n/g, '\n').split('\n'));
+    sources.set(k, Promise.resolve(text));
+  }
   if (!sources.has(k)) {
     sources.set(k, fetchJson(`source.json?key=${remoteKey()}&path=${encodeURIComponent(path)}`).then(r => {
       sourceLines.set(k, r.text.replace(/\r\n/g, '\n').split('\n'));
